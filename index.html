@@ -48,6 +48,9 @@
     .duration { width:66px; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:7px; background:rgba(255,255,255,.08); color:white; font-weight:800; cursor:pointer; }
     .duration.active { background:#e21d32; border-color:#e21d32; }
     #environment { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:-4px 0 14px; }
+    #difficulty { display:flex; justify-content:center; gap:8px; margin:-2px 0 14px; }
+    .difficulty { flex:1; max-width:130px; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:7px; background:rgba(255,255,255,.08); color:white; font-weight:800; cursor:pointer; }
+    .difficulty.active { background:#e21d32; border-color:#e21d32; }
     .select-wrap { text-align:left; }
     .select-wrap label { display:block; margin:0 0 5px 3px; color:#aeb9c5; font-size:10px; letter-spacing:1px; text-transform:uppercase; }
     .select-wrap select { width:100%; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:7px; background:#10243d; color:white; padding:0 8px; font-weight:800; }
@@ -101,6 +104,11 @@
         <div class="select-wrap"><label for="stadium">Stadion</label><select id="stadium"><option value="warsaw">Warszawa</option><option value="poznan">Poznań</option><option value="chorzow">Chorzów</option></select></div>
         <div class="select-wrap"><label for="weather">Pogoda</label><select id="weather"><option value="sun">Słońce</option><option value="rain">Deszcz</option><option value="snow">Śnieg</option></select></div>
       </div>
+      <div id="difficulty" aria-label="Poziom trudności">
+        <button class="difficulty active" data-level="easy">ŁATWY</button>
+        <button class="difficulty" data-level="medium">ŚREDNI</button>
+        <button class="difficulty" data-level="hard">TRUDNY</button>
+      </div>
       <button id="play">Rozpocznij mecz</button>
     </div>
   </div>
@@ -110,7 +118,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 const mini=document.getElementById('minimap'), mctx=mini.getContext('2d');
 let W,H,DPR,active=false,paused=false,last=0,clock=720,matchMinutes=2,matchSpeed=540,score=[0,0],goalCooldown=0,matchFinished=false;
-let stadium='warsaw',weather='sun',weatherSeed=0;
+let stadium='warsaw',weather='sun',weatherSeed=0,difficulty='easy';
 const field={w:110,h:68};
 const ball={x:0,y:0,vx:0,vy:0,r:1.05};
 let controlled=0,keys={};
@@ -198,7 +206,9 @@ function update(dt){if(!active||paused||matchFinished)return;clock-=dt*matchSpee
   const move={x:0,y:0};if(keys.ArrowLeft||keys.a)move.x-=1;if(keys.ArrowRight||keys.d)move.x+=1;if(keys.ArrowUp||keys.w)move.y-=1;if(keys.ArrowDown||keys.s)move.y+=1;
   if(move.x||move.y){const len=Math.hypot(move.x,move.y);move.x/=len;move.y/=len}
   const p=home[controlled];p.x+=move.x*24*dt;p.y+=move.y*24*dt;p.x=Math.max(-51,p.x);p.x=Math.min(51,p.x);p.y=Math.max(-31,p.y);p.y=Math.min(31,p.y);
-  for(const pl of players){if(pl.team===0&&pl!==p){const tx=pl.homeX+(ball.x-pl.homeX)*.12,ty=pl.homeY+(ball.y-pl.homeY)*.12;pl.x+=(tx-pl.x)*dt*.8;pl.y+=(ty-pl.y)*dt*.8}else if(pl.team===1){const tx=pl.homeX+(ball.x-pl.homeX)*.16,ty=pl.homeY+(ball.y-pl.homeY)*.16;pl.x+=(tx-pl.x)*dt*.7;pl.y+=(ty-pl.y)*dt*.7}}
+  const difficultyTeam={easy:.58,medium:.78,hard:1.02}[difficulty];
+  const difficultyBall={easy:.10,medium:.16,hard:.23}[difficulty];
+  for(const pl of players){if(pl.team===0&&pl!==p){const tx=pl.homeX+(ball.x-pl.homeX)*.12,ty=pl.homeY+(ball.y-pl.homeY)*.12;pl.x+=(tx-pl.x)*dt*.8;pl.y+=(ty-pl.y)*dt*.8}else if(pl.team===1){const tx=pl.homeX+(ball.x-pl.homeX)*difficultyBall,ty=pl.homeY+(ball.y-pl.homeY)*difficultyBall;pl.x+=(tx-pl.x)*dt*difficultyTeam;pl.y+=(ty-pl.y)*dt*difficultyTeam}}
   const near=players.filter(pl=>Math.hypot(pl.x-ball.x,pl.y-ball.y)<3.3).sort((a,b)=>Math.hypot(a.x-ball.x,a.y-ball.y)-Math.hypot(b.x-ball.x,b.y-ball.y))[0];
   if(near&&near.team===0&&Math.hypot(p.x-ball.x,p.y-ball.y)<4){/* controlled ball -- keeps possession */}
   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.vx*=Math.pow(.985,dt*60);ball.vy*=Math.pow(.985,dt*60);
@@ -222,6 +232,7 @@ document.getElementById('play').addEventListener('click',()=>{document.getElemen
 document.getElementById('pause').addEventListener('click',()=>{paused=!paused;document.getElementById('pause').textContent=paused?'▶':'Ⅱ'});
 document.getElementById('stadium').addEventListener('change',e=>{stadium=e.target.value});
 document.getElementById('weather').addEventListener('change',e=>{weather=e.target.value});
+document.querySelectorAll('.difficulty').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.difficulty').forEach(b=>b.classList.remove('active'));button.classList.add('active');difficulty=button.dataset.level}));
 document.querySelectorAll('.duration').forEach(button=>button.addEventListener('click',()=>{
   document.querySelectorAll('.duration').forEach(b=>b.classList.remove('active'));
   button.classList.add('active');matchMinutes=Number(button.dataset.minutes);
