@@ -58,7 +58,18 @@
     @keyframes goalpop { 0%{opacity:0;transform:scale(.5) rotate(-4deg)} 18%,70%{opacity:1;transform:scale(1) rotate(-4deg)} 100%{opacity:0} }
     @media (pointer:coarse),(max-width:760px) {
     html,body { touch-action:none; overscroll-behavior:none; }
-    .touch { display:flex; } #actions { display:flex; } #pause { top:78px; } .hud { bottom:150px; bottom:calc(150px + env(safe-area-inset-bottom)); } .topbar { top:calc(8px + env(safe-area-inset-top)); height:48px; } .topbar .team { font-size:12px; } .topbar .crest { width:28px;height:28px;font-size:13px } .score { min-width:92px;font-size:20px; } }
+    .touch { display:flex; } #actions { display:flex; } #pause { top:70px; } .hud { left:50%; bottom:calc(158px + env(safe-area-inset-bottom)); transform:translateX(-50%); } #minimap { width:92px; height:62px; } .topbar { top:calc(8px + env(safe-area-inset-top)); height:48px; } .topbar .team { font-size:12px; } .topbar .crest { width:28px;height:28px;font-size:13px } .score { min-width:92px;font-size:20px; } }
+    @media (orientation:portrait) and (max-width:760px) {
+    #stick { left:10px; width:118px; height:118px; }
+    #knob { left:35px; top:35px; }
+    #actions { right:10px; gap:6px; }
+    .action { width:62px; height:62px; font-size:12px; }
+    .action.shoot { width:70px; height:70px; }
+    .topbar { min-width:calc(100vw - 20px); }
+    .panel { width:min(420px,calc(100vw - 24px)); max-height:calc(100vh - 24px); overflow-y:auto; }
+    h1 { font-size:clamp(36px,11vw,60px); margin:12px 0 4px; }
+    .match { margin:12px auto; }
+    }
   </style>
 </head>
 <body>
@@ -111,15 +122,23 @@ function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight
 addEventListener('resize',resize);resize();
 
 function project(x,y,z=0){
-  // Broadcast-camera projection: wide landscape pitch with subtle depth
-  // and a lower camera position, like a stadium television feed.
-  const mobile = W < 760;
-  const scale = mobile ? Math.min(W/118, H/78) : Math.min(W/118, H/78);
-  const cx = W/2;
-  const cy = H*(mobile ? .54 : .57);
-  const depth = y*scale*(mobile ? .70 : .62);
-  const perspective = 1 + (y/field.h)*.06;
-  return {x:cx+(x*scale*perspective),y:cy+depth-z*scale*(mobile?1.05:.95),s:scale};
+  // Portrait broadcasting view: turn the pitch vertically while keeping
+  // the goals at the top and bottom and a wide viewing area behind players.
+  const portrait = H > W;
+  if(portrait){
+    const scale = Math.min(W/76, H/118);
+    const cx = W/2;
+    const cy = H*(W < 760 ? .47 : .52);
+    const horizontal = x*scale*.72;
+    const depth = y*scale*(.88+(y/field.h)*.035);
+    const perspective = 1 + (y/field.h)*.08;
+    return {x:cx+horizontal*perspective,y:cy+depth-z*scale*1.0,s:scale};
+  }
+  const scale = Math.min(W/118, H/78);
+  const cx = W/2, cy = H*.57;
+  const depth = y*scale*.62;
+  const perspective = 1+(y/field.h)*.06;
+  return {x:cx+x*scale*perspective,y:cy+depth-z*scale*.95,s:scale};
 }
 function poly(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
 
