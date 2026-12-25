@@ -194,25 +194,67 @@ function drawGoals(){
 function drawPlayer(p){
   const pr=project(p.x,p.y,0);
   const speed=Math.hypot(p.vx,p.vy);
-  const run=active&&speed>1?Math.sin(performance.now()/85+(p.homeX+p.homeY))*3:0;
-  const depthScale=Math.max(.72,Math.min(1.12,pr.s/8));
+  const phase=(performance.now()/110)+(players.indexOf(p)*.73)+(p.homeX+p.homeY)*.02;
+  const run=active&&speed>1?Math.sin(phase)*3.2:Math.sin(phase*.35)*.45;
+  const depthScale=Math.max(.72,Math.min(1.16,pr.s/8));
   const s=depthScale*(p.team===1?1.02:.98);
+  const idx=players.indexOf(p)%11;
+  const isKeeper=idx===0||idx===11;
+  const facing=p.team===0?-1:1;
+  const skin=['#d2a184','#c58b6b','#b8785b','#9d654b','#8a563f'][idx%5];
+  const hair=['#171718','#40291d','#25150f','#1a1a1a','#503a24'][idx%5];
+  const primary=p.team===0?'#b91932':'#174178';
+  const primaryDark=p.team===0?'#7d1022':'#102d58';
+  const secondary=p.team===0?'#f2f0e8':'#e7ecf4';
 
-  ctx.beginPath();ctx.ellipse(pr.x,pr.y+9*s,14*s,5*s,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.30)';ctx.fill();
+  ctx.save();
+  ctx.translate(pr.x,pr.y);
 
-  ctx.strokeStyle=p.team===0?'#c9c5b8':'#e4e1d8';ctx.lineWidth=5*s;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(pr.x-4*s,pr.y+7*s);ctx.lineTo(pr.x-5*s+run,pr.y+18*s);ctx.moveTo(pr.x+4*s,pr.y+7*s);ctx.lineTo(pr.x+5*s-run,pr.y+18*s);ctx.stroke();
-  ctx.strokeStyle='#171d25';ctx.lineWidth=3.5*s;ctx.beginPath();ctx.moveTo(pr.x-5*s+run,pr.y+18*s);ctx.lineTo(pr.x-8*s+run,pr.y+21*s);ctx.moveTo(pr.x+5*s-run,pr.y+18*s);ctx.lineTo(pr.x+8*s-run,pr.y+21*s);ctx.stroke();
+  // soft contact shadow + a short pitch shadow give the players real depth
+  ctx.beginPath();ctx.ellipse(1*s,10*s,16*s,6*s,.12,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.38)';ctx.fill();
+  ctx.beginPath();ctx.ellipse(-2*s,8*s,11*s,3*s,.12,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.16)';ctx.fill();
 
-  ctx.fillStyle=p.team===0?'#c31731':'#174178';ctx.beginPath();ctx.moveTo(pr.x-9*s,pr.y-9*s);ctx.quadraticCurveTo(pr.x-12*s,pr.y-2*s,pr.x-7*s,pr.y+9*s);ctx.lineTo(pr.x+7*s,pr.y+9*s);ctx.quadraticCurveTo(pr.x+12*s,pr.y-2*s,pr.x+9*s,pr.y-9*s);ctx.closePath();ctx.fill();
+  // lower legs, with bent knees and alternating studs during running
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle=secondary;ctx.lineWidth=5.2*s;
+  ctx.beginPath();ctx.moveTo(-4*s,7*s);ctx.quadraticCurveTo((-5-run*.25)*s,13*s,(-5+run*.55)*s,17*s);ctx.moveTo(4*s,7*s);ctx.quadraticCurveTo((5+run*.25)*s,13*s,(5-run*.55)*s,17*s);ctx.stroke();
+  ctx.strokeStyle='#17202b';ctx.lineWidth=4.4*s;
+  ctx.beginPath();ctx.moveTo((-5+run*.55)*s,17*s);ctx.lineTo((-8+run*.75)*s,21*s);ctx.moveTo((5-run*.55)*s,17*s);ctx.lineTo((8-run*.75)*s,21*s);ctx.stroke();
+  ctx.strokeStyle='#eef3ef';ctx.lineWidth=1.1*s;
+  ctx.beginPath();ctx.moveTo((-9+run*.75)*s,21*s);ctx.lineTo((-5+run*.75)*s,21*s);ctx.moveTo((7-run*.75)*s,21*s);ctx.lineTo((11-run*.75)*s,21*s);ctx.stroke();
 
-  ctx.strokeStyle=p.team===0?'#c31731':'#174178';ctx.lineWidth=5*s;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(pr.x-8*s,pr.y-6*s);ctx.lineTo(pr.x-13*s-run*.25,pr.y+3*s);ctx.moveTo(pr.x+8*s,pr.y-6*s);ctx.lineTo(pr.x+13*s+run*.25,pr.y+3*s);ctx.stroke();
-  ctx.strokeStyle='#d7a17c';ctx.lineWidth=3.5*s;ctx.beginPath();ctx.moveTo(pr.x-13*s-run*.25,pr.y+3*s);ctx.lineTo(pr.x-14*s-run*.25,pr.y+7*s);ctx.moveTo(pr.x+13*s+run*.25,pr.y+3*s);ctx.lineTo(pr.x+14*s+run*.25,pr.y+7*s);ctx.stroke();
+  // shorts and socks separation
+  ctx.fillStyle=primaryDark;ctx.beginPath();ctx.moveTo(-8*s,3*s);ctx.lineTo(-1*s,4*s);ctx.lineTo(-2*s,9*s);ctx.lineTo(-7*s,8*s);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(8*s,3*s);ctx.lineTo(1*s,4*s);ctx.lineTo(2*s,9*s);ctx.lineTo(7*s,8*s);ctx.closePath();ctx.fill();
 
-  ctx.fillStyle='#d7a17c';ctx.fillRect(pr.x-3*s,pr.y-15*s,6*s,5*s);ctx.beginPath();ctx.arc(pr.x,pr.y-19*s,7*s,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#241812';ctx.beginPath();ctx.arc(pr.x,pr.y-21*s,7*s,Math.PI,Math.PI*2);ctx.fill();
+  // contoured shirt with shoulder and side shading
+  const shirt=ctx.createLinearGradient(-10*s,-10*s,10*s,10*s);shirt.addColorStop(0,primary);shirt.addColorStop(.55,primary);shirt.addColorStop(1,primaryDark);
+  ctx.fillStyle=shirt;ctx.beginPath();ctx.moveTo(-7*s,-11*s);ctx.quadraticCurveTo(-11*s,-8*s,-10*s,-1*s);ctx.quadraticCurveTo(-9*s,6*s,-7*s,8*s);ctx.quadraticCurveTo(0,10*s,7*s,8*s);ctx.quadraticCurveTo(9*s,6*s,10*s,-1*s);ctx.quadraticCurveTo(11*s,-8*s,7*s,-11*s);ctx.quadraticCurveTo(0,-13*s,-7*s,-11*s);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=.8*s;ctx.beginPath();ctx.moveTo(-6*s,-9*s);ctx.quadraticCurveTo(0,-5*s,6*s,-9*s);ctx.stroke();
+  ctx.fillStyle=secondary;ctx.globalAlpha=.9;ctx.fillRect(-1*s,-8*s,2*s,4*s);ctx.globalAlpha=1;
 
-  ctx.fillStyle='rgba(255,255,255,.78)';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${Math.max(6,8*s)}px Arial`;ctx.fillText(String((players.indexOf(p)%11)+1),pr.x,pr.y);
-  if(p===players[controlled]&&p.team===0){ctx.strokeStyle='#f6c344';ctx.lineWidth=3*s;ctx.beginPath();ctx.ellipse(pr.x,pr.y+10*s,16*s,7*s,0,0,Math.PI*2);ctx.stroke()}
+  // sleeves and 3D arms
+  ctx.strokeStyle=primary;ctx.lineWidth=5.2*s;ctx.beginPath();ctx.moveTo(-8*s,-7*s);ctx.quadraticCurveTo((-11-run*.18)*s,-3*s,(-13-run*.35)*s,3*s);ctx.moveTo(8*s,-7*s);ctx.quadraticCurveTo((11+run*.18)*s,-3*s,(13+run*.35)*s,3*s);ctx.stroke();
+  ctx.strokeStyle=skin;ctx.lineWidth=3.7*s;ctx.beginPath();ctx.moveTo((-13-run*.35)*s,3*s);ctx.lineTo((-15-run*.55)*s,7*s);ctx.moveTo((13+run*.35)*s,3*s);ctx.lineTo((15+run*.55)*s,7*s);ctx.stroke();
+
+  // neck, head and facial shading
+  ctx.fillStyle=skin;ctx.fillRect(-3*s,-16*s,6*s,5*s);
+  ctx.beginPath();ctx.ellipse(0,-20*s,7*s,8*s,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(70,35,24,.18)';ctx.beginPath();ctx.ellipse(-2*s*facing,-19*s,3*s,6*s,0,Math.PI*.5,Math.PI*1.5);ctx.fill();
+
+  // hairstyle, ear and simple face detail
+  ctx.fillStyle=hair;ctx.beginPath();ctx.arc(0,-22*s,7.2*s,Math.PI*.98,Math.PI*2.02);ctx.quadraticCurveTo(5*s,-18*s,3*s,-16*s);ctx.quadraticCurveTo(0,-19*s,-6*s,-17*s);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(80,43,30,.55)';ctx.beginPath();ctx.arc(4*s*facing,-21*s,.55*s,0,Math.PI*2);ctx.fill();
+
+  // shirt number and captain/keeper marks
+  ctx.fillStyle=secondary;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.max(6,7.5*s)}px Arial`;ctx.fillText(String(idx+1),0,0);
+  if(isKeeper){ctx.fillStyle='#f6c344';ctx.fillRect(-7*s,-12*s,14*s,1.4*s)}
+
+  // selected player is clearer than a generic outline
+  if(p===players[controlled]&&p.team===0){
+    ctx.strokeStyle='#f6c344';ctx.lineWidth=2.2*s;ctx.beginPath();ctx.ellipse(0,11*s,17*s,7*s,0,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#f6c344';ctx.beginPath();ctx.moveTo(-4*s,-31*s);ctx.lineTo(4*s,-31*s);ctx.lineTo(0,-26*s);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
 }
 function drawBall(){const p=project(ball.x,ball.y,1);ctx.beginPath();ctx.ellipse(p.x,p.y+9,7,3,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.3)';ctx.fill();ctx.beginPath();ctx.arc(p.x,p.y-3,5,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(p.x,p.y-3,2,0,Math.PI*2);ctx.fill()}
 function drawMinimap(){mctx.clearRect(0,0,112,76);mctx.fillStyle='#17683a';mctx.fillRect(0,0,112,76);mctx.strokeStyle='white';mctx.strokeRect(3,3,106,70);mctx.beginPath();mctx.moveTo(56,3);mctx.lineTo(56,73);mctx.stroke();for(const p of players){mctx.beginPath();mctx.arc(56+p.x*0.93,38+p.y*0.48,2.3,0,7);mctx.fillStyle=p.team?'#2d74b8':'#e02b43';mctx.fill()}mctx.beginPath();mctx.arc(56+ball.x*.93,38+ball.y*.48,2,0,7);mctx.fillStyle='#fff';mctx.fill()}
@@ -220,10 +262,20 @@ function drawMinimap(){mctx.clearRect(0,0,112,76);mctx.fillStyle='#17683a';mctx.
 function update(dt){if(!active||paused||matchFinished)return;clock-=dt*matchSpeed;if(clock<=0){clock=0;finishMatch();}
   const move={x:0,y:0};if(keys.ArrowLeft||keys.a)move.x-=1;if(keys.ArrowRight||keys.d)move.x+=1;if(keys.ArrowUp||keys.w)move.y-=1;if(keys.ArrowDown||keys.s)move.y+=1;
   if(move.x||move.y){const len=Math.hypot(move.x,move.y);move.x/=len;move.y/=len}
-  const p=home[controlled];p.x+=move.x*24*dt;p.y+=move.y*24*dt;p.x=Math.max(-51,p.x);p.x=Math.min(51,p.x);p.y=Math.max(-31,p.y);p.y=Math.min(31,p.y);
+  const p=home[controlled];
+  p.vx=move.x*24;p.vy=move.y*24;
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  p.x=Math.max(-51,p.x);p.x=Math.min(51,p.x);p.y=Math.max(-31,p.y);p.y=Math.min(31,p.y);
   const difficultyTeam={easy:.58,medium:.78,hard:1.02}[difficulty];
   const difficultyBall={easy:.10,medium:.16,hard:.23}[difficulty];
-  for(const pl of players){if(pl.team===0&&pl!==p){const tx=pl.homeX+(ball.x-pl.homeX)*.12,ty=pl.homeY+(ball.y-pl.homeY)*.12;pl.x+=(tx-pl.x)*dt*.8;pl.y+=(ty-pl.y)*dt*.8}else if(pl.team===1){const tx=pl.homeX+(ball.x-pl.homeX)*difficultyBall,ty=pl.homeY+(ball.y-pl.homeY)*difficultyBall;pl.x+=(tx-pl.x)*dt*difficultyTeam;pl.y+=(ty-pl.y)*dt*difficultyTeam}}
+  for(const pl of players){
+    let tx=pl.x,ty=pl.y;
+    if(pl.team===0&&pl!==p){tx=pl.homeX+(ball.x-pl.homeX)*.12;ty=pl.homeY+(ball.y-pl.homeY)*.12}
+    else if(pl.team===1){tx=pl.homeX+(ball.x-pl.homeX)*difficultyBall;ty=pl.homeY+(ball.y-pl.homeY)*difficultyBall}
+    const dx=tx-pl.x,dy=ty-pl.y;
+    pl.vx=dx/dt*0.04;pl.vy=dy/dt*0.04;
+    if(pl!==p){pl.x+=dx*dt*(pl.team===0?.8:difficultyTeam);pl.y+=dy*dt*(pl.team===0?.8:difficultyTeam)}
+  }
   const near=players.filter(pl=>Math.hypot(pl.x-ball.x,pl.y-ball.y)<3.3).sort((a,b)=>Math.hypot(a.x-ball.x,a.y-ball.y)-Math.hypot(b.x-ball.x,b.y-ball.y))[0];
   if(near&&near.team===0&&Math.hypot(p.x-ball.x,p.y-ball.y)<4){/* controlled ball -- keeps possession */}
   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.vx*=Math.pow(.985,dt*60);ball.vy*=Math.pow(.985,dt*60);
