@@ -93,9 +93,15 @@ function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight
 addEventListener('resize',resize);resize();
 
 function project(x,y,z=0){
-  const pitchH=Math.min(H*.72,W*.55); const scale=pitchH/field.h;
-  const cx=W/2, cy=H*.58;
-  return {x:cx+x*scale,y:cy+(y*scale*.58)-z*scale,s:scale};
+  // Broadcast-camera projection: wide landscape pitch with subtle depth
+  // and a lower camera position, like a stadium television feed.
+  const mobile = W < 760;
+  const scale = mobile ? Math.min(W/118, H/78) : Math.min(W/118, H/78);
+  const cx = W/2;
+  const cy = H*(mobile ? .54 : .57);
+  const depth = y*scale*(mobile ? .70 : .62);
+  const perspective = 1 + (y/field.h)*.06;
+  return {x:cx+(x*scale*perspective),y:cy+depth-z*scale*(mobile?1.05:.95),s:scale};
 }
 function poly(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
 
