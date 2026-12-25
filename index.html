@@ -47,6 +47,10 @@
     #duration { display:flex; justify-content:center; gap:8px; margin:-8px 0 14px; }
     .duration { width:66px; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:7px; background:rgba(255,255,255,.08); color:white; font-weight:800; cursor:pointer; }
     .duration.active { background:#e21d32; border-color:#e21d32; }
+    #environment { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:-4px 0 14px; }
+    .select-wrap { text-align:left; }
+    .select-wrap label { display:block; margin:0 0 5px 3px; color:#aeb9c5; font-size:10px; letter-spacing:1px; text-transform:uppercase; }
+    .select-wrap select { width:100%; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:7px; background:#10243d; color:white; padding:0 8px; font-weight:800; }
     #play { min-width:230px; height:58px; border:0; border-radius:8px; background:#e21d32; color:white; font-size:17px; font-weight:900; text-transform:uppercase; letter-spacing:1px; cursor:pointer; box-shadow:0 10px 30px rgba(226,29,50,.32); }
     #pause { position:fixed; top:calc(80px + env(safe-area-inset-top)); right:14px; z-index:6; width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.25); background:rgba(8,21,35,.75); color:white; font-size:16px; }
     #goal { position:fixed; inset:0; z-index:8; display:none; place-items:center; pointer-events:none; color:white; font-size:clamp(60px,14vw,140px); font-weight:1000; text-shadow:0 10px 40px #000; transform:rotate(-4deg); }
@@ -82,6 +86,10 @@
         <button class="duration" data-minutes="4">4 MIN</button>
         <button class="duration" data-minutes="90">90 MIN</button>
       </div>
+      <div id="environment">
+        <div class="select-wrap"><label for="stadium">Stadion</label><select id="stadium"><option value="warsaw">Warszawa</option><option value="poznan">Poznań</option><option value="chorzow">Chorzów</option></select></div>
+        <div class="select-wrap"><label for="weather">Pogoda</label><select id="weather"><option value="sun">Słońce</option><option value="rain">Deszcz</option><option value="snow">Śnieg</option></select></div>
+      </div>
       <button id="play">Rozpocznij mecz</button>
     </div>
   </div>
@@ -91,6 +99,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 const mini=document.getElementById('minimap'), mctx=mini.getContext('2d');
 let W,H,DPR,active=false,paused=false,last=0,clock=720,matchMinutes=2,matchSpeed=540,score=[0,0],goalCooldown=0,matchFinished=false;
+let stadium='warsaw',weather='sun',weatherSeed=0;
 const field={w:110,h:68};
 const ball={x:0,y:0,vx:0,vy:0,r:1.05};
 let controlled=0,keys={};
@@ -114,11 +123,31 @@ function project(x,y,z=0){
 }
 function poly(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
 
+function drawStadium(){
+  const palettes={warsaw:['#b7192b','#111827'],poznan:['#1c73ba','#0d274a'],chorzow:['#d8dbe2','#3b5064']};
+  const pal=palettes[stadium];
+  ctx.fillStyle=pal[1];ctx.fillRect(0,0,W,H*.43);
+  ctx.fillStyle=pal[0];
+  const rows=stadium==='chorzow'?4:3;
+  for(let r=0;r<rows;r++){ctx.globalAlpha=.38+r*.12;ctx.fillRect(0,H*(.11+r*.085),W,H*.055)}
+  ctx.globalAlpha=.22;ctx.fillStyle='#fff';
+  for(let i=0;i<18;i++){const x=(i*73+(stadium==='poznan'?31:0))%W;ctx.fillRect(x,H*(.18+(i%3)*.07),18,5)}
+  ctx.globalAlpha=1;
+}
+
+function drawWeather(){
+  weatherSeed+=.8;
+  if(weather==='sun'){ctx.save();ctx.globalCompositeOperation='screen';const x=W*.82,y=H*.16,r=Math.min(W,H)*.09;const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,246,185,.52)');g.addColorStop(1,'rgba(255,220,120,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);ctx.restore();}
+  if(weather==='rain'){ctx.strokeStyle='rgba(180,220,255,.58)';ctx.lineWidth=1.2;ctx.beginPath();for(let i=0;i<110;i++){const x=(i*97+weatherSeed*3)% (W+80)-40,y=(i*53+weatherSeed*9)% (H+60)-30;ctx.moveTo(x,y);ctx.lineTo(x-7,y+18)}ctx.stroke();}
+  if(weather==='snow'){ctx.fillStyle='rgba(255,255,255,.82)';ctx.beginPath();for(let i=0;i<150;i++){const x=(i*83+weatherSeed*(.7+i%3*.18))%(W+30)-15,y=(i*47+weatherSeed*(1.3+i%5*.12))%(H+30)-15;ctx.moveTo(x+2,y);ctx.arc(x,y,1+(i%3),0,Math.PI*2)}ctx.fill();}
+}
+
 function drawPitch(){
   const c=project(-field.w/2,-field.h/2), d=project(field.w/2,field.h/2);
   const x=c.x,y=c.y,w=d.x-c.x,h=d.y-c.y;
   ctx.fillStyle='#07111d';ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#0d6938';ctx.fillRect(0,0,W,H);
+  drawStadium();
+  ctx.fillStyle='#0d6938';ctx.fillRect(0,H*.43,W,H*.57);
   for(let i=-5;i<5;i++){ctx.fillStyle=i%2?'#187847':'#1a8048';ctx.fillRect(0,H*.43+i*H*.16,W,H*.16)}
   ctx.save();ctx.globalAlpha=.38;ctx.fillStyle='#fff';
   for(let i=0;i<30;i++) ctx.fillRect((i*137)%W,(i*89+20)%H,2,2);
@@ -130,6 +159,7 @@ function drawPitch(){
   ctx.beginPath();ctx.arc(project(0,0).x,project(0,0).y,2,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
   [[-55,-20.16,16.5,40.32],[55,-20.16,-16.5,40.32]].forEach(r=>{const a=project(r[0],r[1]),b=project(r[0]+r[2],r[1]+r[3]);ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y)});
   drawGoals();
+  if(weather==='rain'||weather==='snow'||weather==='sun')drawWeather();
 }
 function drawGoals(){
   [-55,55].forEach(side=>{const p1=project(side,-7.32,0),p2=project(side,7.32,0),top1=project(side,-7.32,7),top2=project(side,7.32,7);ctx.strokeStyle='white';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(top1.x,top1.y);ctx.lineTo(top2.x,top2.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(top1.x,top1.y);ctx.lineTo(top2.x,top2.y);ctx.lineTo(p2.x,p2.y);ctx.fill();});
@@ -171,6 +201,8 @@ addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')sho
 document.getElementById('shoot').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});document.getElementById('pass').addEventListener('pointerdown',e=>{e.preventDefault();pass()});
 document.getElementById('play').addEventListener('click',()=>{document.getElementById('start').style.display='none';active=true;paused=false});
 document.getElementById('pause').addEventListener('click',()=>{paused=!paused;document.getElementById('pause').textContent=paused?'▶':'Ⅱ'});
+document.getElementById('stadium').addEventListener('change',e=>{stadium=e.target.value});
+document.getElementById('weather').addEventListener('change',e=>{weather=e.target.value});
 document.querySelectorAll('.duration').forEach(button=>button.addEventListener('click',()=>{
   document.querySelectorAll('.duration').forEach(b=>b.classList.remove('active'));
   button.classList.add('active');matchMinutes=Number(button.dataset.minutes);
