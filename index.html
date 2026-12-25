@@ -48,6 +48,9 @@
     .duration { width:66px; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:7px; background:rgba(255,255,255,.08); color:white; font-weight:800; cursor:pointer; }
     .duration.active { background:#e21d32; border-color:#e21d32; }
     #environment { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:-4px 0 14px; }
+    #difficulty { display:flex; justify-content:center; gap:8px; margin:-2px 0 14px; }
+    .difficulty { flex:1; max-width:130px; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:7px; background:rgba(255,255,255,.08); color:white; font-weight:800; cursor:pointer; }
+    .difficulty.active { background:#e21d32; border-color:#e21d32; }
     .select-wrap { text-align:left; }
     .select-wrap label { display:block; margin:0 0 5px 3px; color:#aeb9c5; font-size:10px; letter-spacing:1px; text-transform:uppercase; }
     .select-wrap select { width:100%; height:38px; border:1px solid rgba(255,255,255,.18); border-radius:7px; background:#10243d; color:white; padding:0 8px; font-weight:800; }
@@ -101,6 +104,11 @@
         <div class="select-wrap"><label for="stadium">Stadion</label><select id="stadium"><option value="warsaw">Warszawa</option><option value="poznan">Poznań</option><option value="chorzow">Chorzów</option></select></div>
         <div class="select-wrap"><label for="weather">Pogoda</label><select id="weather"><option value="sun">Słońce</option><option value="rain">Deszcz</option><option value="snow">Śnieg</option></select></div>
       </div>
+      <div id="difficulty" aria-label="Poziom trudności">
+        <button class="difficulty active" data-level="easy">ŁATWY</button>
+        <button class="difficulty" data-level="medium">ŚREDNI</button>
+        <button class="difficulty" data-level="hard">TRUDNY</button>
+      </div>
       <button id="play">Rozpocznij mecz</button>
     </div>
   </div>
@@ -110,7 +118,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
 const mini=document.getElementById('minimap'), mctx=mini.getContext('2d');
 let W,H,DPR,active=false,paused=false,last=0,clock=720,matchMinutes=2,matchSpeed=540,score=[0,0],goalCooldown=0,matchFinished=false;
-let stadium='warsaw',weather='sun',weatherSeed=0;
+let stadium='warsaw',weather='sun',weatherSeed=0,difficulty='easy';
 const field={w:110,h:68};
 const ball={x:0,y:0,vx:0,vy:0,r:1.05};
 let controlled=0,keys={};
@@ -184,12 +192,27 @@ function drawGoals(){
   [-55,55].forEach(side=>{const p1=project(side,-7.32,0),p2=project(side,7.32,0),top1=project(side,-7.32,7),top2=project(side,7.32,7);ctx.strokeStyle='white';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(top1.x,top1.y);ctx.lineTo(top2.x,top2.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(top1.x,top1.y);ctx.lineTo(top2.x,top2.y);ctx.lineTo(p2.x,p2.y);ctx.fill();});
 }
 function drawPlayer(p){
-  const pr=project(p.x,p.y,0), z=project(p.x,p.y,2.5);
-  ctx.beginPath();ctx.ellipse(pr.x,pr.y+9,14,5,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.28)';ctx.fill();
-  ctx.beginPath();ctx.arc(pr.x,pr.y-13,8,0,Math.PI*2);ctx.fillStyle='#d7a17c';ctx.fill();
-  ctx.fillStyle=p.team===0?'#c31731':'#174178';ctx.beginPath();ctx.moveTo(pr.x-9,pr.y-7);ctx.lineTo(pr.x+9,pr.y-7);ctx.lineTo(pr.x+7,pr.y+8);ctx.lineTo(pr.x-7,pr.y+8);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#eee';ctx.fillRect(pr.x-7,pr.y+8,5,9);ctx.fillRect(pr.x+2,pr.y+8,5,9);
-  if(p===players[controlled]&&p.team===0){ctx.strokeStyle='#f6c344';ctx.lineWidth=3;ctx.beginPath();ctx.arc(pr.x,pr.y-13,12,0,Math.PI*2);ctx.stroke()}
+  const pr=project(p.x,p.y,0);
+  const speed=Math.hypot(p.vx,p.vy);
+  const run=active&&speed>1?Math.sin(performance.now()/85+(p.homeX+p.homeY))*3:0;
+  const depthScale=Math.max(.72,Math.min(1.12,pr.s/8));
+  const s=depthScale*(p.team===1?1.02:.98);
+
+  ctx.beginPath();ctx.ellipse(pr.x,pr.y+9*s,14*s,5*s,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.30)';ctx.fill();
+
+  ctx.strokeStyle=p.team===0?'#c9c5b8':'#e4e1d8';ctx.lineWidth=5*s;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(pr.x-4*s,pr.y+7*s);ctx.lineTo(pr.x-5*s+run,pr.y+18*s);ctx.moveTo(pr.x+4*s,pr.y+7*s);ctx.lineTo(pr.x+5*s-run,pr.y+18*s);ctx.stroke();
+  ctx.strokeStyle='#171d25';ctx.lineWidth=3.5*s;ctx.beginPath();ctx.moveTo(pr.x-5*s+run,pr.y+18*s);ctx.lineTo(pr.x-8*s+run,pr.y+21*s);ctx.moveTo(pr.x+5*s-run,pr.y+18*s);ctx.lineTo(pr.x+8*s-run,pr.y+21*s);ctx.stroke();
+
+  ctx.fillStyle=p.team===0?'#c31731':'#174178';ctx.beginPath();ctx.moveTo(pr.x-9*s,pr.y-9*s);ctx.quadraticCurveTo(pr.x-12*s,pr.y-2*s,pr.x-7*s,pr.y+9*s);ctx.lineTo(pr.x+7*s,pr.y+9*s);ctx.quadraticCurveTo(pr.x+12*s,pr.y-2*s,pr.x+9*s,pr.y-9*s);ctx.closePath();ctx.fill();
+
+  ctx.strokeStyle=p.team===0?'#c31731':'#174178';ctx.lineWidth=5*s;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(pr.x-8*s,pr.y-6*s);ctx.lineTo(pr.x-13*s-run*.25,pr.y+3*s);ctx.moveTo(pr.x+8*s,pr.y-6*s);ctx.lineTo(pr.x+13*s+run*.25,pr.y+3*s);ctx.stroke();
+  ctx.strokeStyle='#d7a17c';ctx.lineWidth=3.5*s;ctx.beginPath();ctx.moveTo(pr.x-13*s-run*.25,pr.y+3*s);ctx.lineTo(pr.x-14*s-run*.25,pr.y+7*s);ctx.moveTo(pr.x+13*s+run*.25,pr.y+3*s);ctx.lineTo(pr.x+14*s+run*.25,pr.y+7*s);ctx.stroke();
+
+  ctx.fillStyle='#d7a17c';ctx.fillRect(pr.x-3*s,pr.y-15*s,6*s,5*s);ctx.beginPath();ctx.arc(pr.x,pr.y-19*s,7*s,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#241812';ctx.beginPath();ctx.arc(pr.x,pr.y-21*s,7*s,Math.PI,Math.PI*2);ctx.fill();
+
+  ctx.fillStyle='rgba(255,255,255,.78)';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${Math.max(6,8*s)}px Arial`;ctx.fillText(String((players.indexOf(p)%11)+1),pr.x,pr.y);
+  if(p===players[controlled]&&p.team===0){ctx.strokeStyle='#f6c344';ctx.lineWidth=3*s;ctx.beginPath();ctx.ellipse(pr.x,pr.y+10*s,16*s,7*s,0,0,Math.PI*2);ctx.stroke()}
 }
 function drawBall(){const p=project(ball.x,ball.y,1);ctx.beginPath();ctx.ellipse(p.x,p.y+9,7,3,0,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.3)';ctx.fill();ctx.beginPath();ctx.arc(p.x,p.y-3,5,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.fillStyle='#111';ctx.beginPath();ctx.arc(p.x,p.y-3,2,0,Math.PI*2);ctx.fill()}
 function drawMinimap(){mctx.clearRect(0,0,112,76);mctx.fillStyle='#17683a';mctx.fillRect(0,0,112,76);mctx.strokeStyle='white';mctx.strokeRect(3,3,106,70);mctx.beginPath();mctx.moveTo(56,3);mctx.lineTo(56,73);mctx.stroke();for(const p of players){mctx.beginPath();mctx.arc(56+p.x*0.93,38+p.y*0.48,2.3,0,7);mctx.fillStyle=p.team?'#2d74b8':'#e02b43';mctx.fill()}mctx.beginPath();mctx.arc(56+ball.x*.93,38+ball.y*.48,2,0,7);mctx.fillStyle='#fff';mctx.fill()}
@@ -198,7 +221,9 @@ function update(dt){if(!active||paused||matchFinished)return;clock-=dt*matchSpee
   const move={x:0,y:0};if(keys.ArrowLeft||keys.a)move.x-=1;if(keys.ArrowRight||keys.d)move.x+=1;if(keys.ArrowUp||keys.w)move.y-=1;if(keys.ArrowDown||keys.s)move.y+=1;
   if(move.x||move.y){const len=Math.hypot(move.x,move.y);move.x/=len;move.y/=len}
   const p=home[controlled];p.x+=move.x*24*dt;p.y+=move.y*24*dt;p.x=Math.max(-51,p.x);p.x=Math.min(51,p.x);p.y=Math.max(-31,p.y);p.y=Math.min(31,p.y);
-  for(const pl of players){if(pl.team===0&&pl!==p){const tx=pl.homeX+(ball.x-pl.homeX)*.12,ty=pl.homeY+(ball.y-pl.homeY)*.12;pl.x+=(tx-pl.x)*dt*.8;pl.y+=(ty-pl.y)*dt*.8}else if(pl.team===1){const tx=pl.homeX+(ball.x-pl.homeX)*.16,ty=pl.homeY+(ball.y-pl.homeY)*.16;pl.x+=(tx-pl.x)*dt*.7;pl.y+=(ty-pl.y)*dt*.7}}
+  const difficultyTeam={easy:.58,medium:.78,hard:1.02}[difficulty];
+  const difficultyBall={easy:.10,medium:.16,hard:.23}[difficulty];
+  for(const pl of players){if(pl.team===0&&pl!==p){const tx=pl.homeX+(ball.x-pl.homeX)*.12,ty=pl.homeY+(ball.y-pl.homeY)*.12;pl.x+=(tx-pl.x)*dt*.8;pl.y+=(ty-pl.y)*dt*.8}else if(pl.team===1){const tx=pl.homeX+(ball.x-pl.homeX)*difficultyBall,ty=pl.homeY+(ball.y-pl.homeY)*difficultyBall;pl.x+=(tx-pl.x)*dt*difficultyTeam;pl.y+=(ty-pl.y)*dt*difficultyTeam}}
   const near=players.filter(pl=>Math.hypot(pl.x-ball.x,pl.y-ball.y)<3.3).sort((a,b)=>Math.hypot(a.x-ball.x,a.y-ball.y)-Math.hypot(b.x-ball.x,b.y-ball.y))[0];
   if(near&&near.team===0&&Math.hypot(p.x-ball.x,p.y-ball.y)<4){/* controlled ball -- keeps possession */}
   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.vx*=Math.pow(.985,dt*60);ball.vy*=Math.pow(.985,dt*60);
@@ -222,6 +247,7 @@ document.getElementById('play').addEventListener('click',()=>{document.getElemen
 document.getElementById('pause').addEventListener('click',()=>{paused=!paused;document.getElementById('pause').textContent=paused?'▶':'Ⅱ'});
 document.getElementById('stadium').addEventListener('change',e=>{stadium=e.target.value});
 document.getElementById('weather').addEventListener('change',e=>{weather=e.target.value});
+document.querySelectorAll('.difficulty').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.difficulty').forEach(b=>b.classList.remove('active'));button.classList.add('active');difficulty=button.dataset.level}));
 document.querySelectorAll('.duration').forEach(button=>button.addEventListener('click',()=>{
   document.querySelectorAll('.duration').forEach(b=>b.classList.remove('active'));
   button.classList.add('active');matchMinutes=Number(button.dataset.minutes);
