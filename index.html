@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>CRACOW RUN</title>
+  <style>
+    :root { --ink:#172038; --paper:#f5eedc; --red:#b83c36; --gold:#f1b84b; --green:#315c48; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#151b29; font-family:"Trebuchet MS",Arial,sans-serif; }
+    canvas { display:block; width:100vw; height:100vh; image-rendering:auto; }
+    #hud { position:fixed; inset:14px 18px auto; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; color:var(--ink); }
+    .panel { background:rgba(248,241,218,.94); border:2px solid var(--ink); border-radius:10px; box-shadow:4px 4px 0 rgba(23,32,56,.18); }
+    #stats { display:flex; gap:8px; padding:8px 10px; }
+    .stat { min-width:92px; border-right:1px solid rgba(23,32,56,.25); padding-right:8px; }
+    .stat:last-child { border:0; padding:0; }
+    .stat b { display:block; font-size:10px; letter-spacing:1.6px; text-transform:uppercase; }
+    .stat span { display:block; font-size:20px; font-weight:900; }
+    #mission { max-width:min(330px,42vw); padding:10px 12px; text-align:right; }
+    #mission b { display:block; color:var(--red); font-size:11px; letter-spacing:1.5px; }
+    #mission span { display:block; margin-top:3px; font-size:13px; font-weight:800; }
+    #overlay { position:fixed; inset:0; display:grid; place-items:center; background:rgba(21,27,41,.52); backdrop-filter:blur(4px); }
+    #card { width:min(510px,calc(100vw - 28px)); text-align:center; background:var(--paper); border:3px solid var(--ink); border-radius:16px; padding:26px 28px 24px; box-shadow:10px 10px 0 rgba(0,0,0,.25); }
+    .crest { width:64px;height:64px;margin:-58px auto 9px;border-radius:50%;background:var(--red);border:4px solid var(--paper);box-shadow:0 0 0 3px var(--ink);display:grid;place-items:center;font-size:34px; }
+    h1 { margin:5px 0 4px; color:var(--ink); font-family:Georgia,serif; font-size:42px; letter-spacing:2px; }
+    #card p { margin:8px auto 18px; max-width:400px; line-height:1.45; font-weight:bold; color:#4a4a43; }
+    button { border:2px solid var(--ink); border-radius:8px; background:var(--gold); color:var(--ink); font-weight:900; padding:12px 18px; cursor:pointer; box-shadow:3px 3px 0 var(--ink); }
+    button:active { transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink); }
+    #controls { position:fixed; inset:auto 16px 16px; display:none; justify-content:space-between; pointer-events:none; }
+    .dpad { display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,58px);gap:4px; }
+    .action { align-self:end;width:72px;height:72px;border-radius:50%;font-size:26px;pointer-events:auto; }
+    .dpad button { pointer-events:auto;padding:0;font-size:23px;background:rgba(248,241,218,.9); }
+    .up { grid-column:2 }.left { grid-row:2;grid-column:1 }.down { grid-row:2;grid-column:2 }.right { grid-row:2;grid-column:3 }
+    @media (pointer:coarse),(max-width:900px) { #controls{display:flex} #hud{inset:8px} #mission{max-width:46vw} #mission span{font-size:11px} .stat{min-width:70px}.stat span{font-size:16px} }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="stats" class="panel">
+      <div class="stat"><b>Time</b><span id="time">01:45</span></div>
+      <div class="stat"><b>Deliveries</b><span id="deliveries">0/5</span></div>
+      <div class="stat"><b>Coins</b><span id="coins">0</span></div>
+    </div>
+    <div id="mission" class="panel"><b>Today’s Errand</b><span id="missionText">Pick up parcels in the Old Town</span></div>
+  </div>
+  <div id="controls">
+    <div class="dpad">
+      <button class="up" data-key="ArrowUp">▲</button><button class="left" data-key="ArrowLeft">◀</button><button class="down" data-key="ArrowDown">▼</button><button class="right" data-key="ArrowRight">▶</button>
+    </div>
+    <button id="action" class="action">✦</button>
+  </div>
+  <div id="overlay"><div id="card"><div class="crest">♛</div><h1>CRACOW RUN</h1><p id="subtitle">Deliver 5 parcels through the royal city. Avoid the cobbled crowds, collect coins, and find the fastest route!</p><button id="start">START THE RUN</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr,scale,last=0,started=false,ended=false,elapsed=0,frame=0;
+const keys={};
+const timeLimit=105;
+let player,coins,parcels,obstacles,cars,decor;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);scale=Math.min(W/1200,H/760)}
+addEventListener('resize',resize);resize();
+function reset(){
+  player={x:600,y:620,r:16,speed:230,dir:0,anim:0}; coins=[]; parcels=[]; obstacles=[]; cars=[]; decor=[]; elapsed=0; ended=false;
+  // parcels: Old Town, Cloth Hall, Barbican, Wawel, Planty
+  const spots=[[600,250],[830,390],[390,390],[600,520],[980,250],[220,570],[910,610]];
+  spots.forEach((p,i)=>{parcels.push({x:p[0],y:p[1],got:false,kind:i<5?'parcel':'coin'}); if(i<5) coins.push({x:p[0]+55,y:p[1]-25,got:false});});
+  // extra coins
+  [[500,330],[720,330],[720,470],[330,500],[1060,520],[180,330],[500,650],[800,670],[1040,350],[280,260]].forEach(p=>coins.push({x:p[0],y:p[1],got:false}));
+  cars=[{x:-100,y:340,v:70,c:'#c58b48'},{x:900,y:560,v:-55,c:'#315c48'},{x:300,y:690,v:62,c:'#b83c36'}];
+  // market stalls and trees are decorative collision-free landmarks
+  decor=[{type:'stall',x:760,y:190},{type:'stall',x:890,y:190},{type:'tree',x:160,y:210},{type:'tree',x:1040,y:180},{type:'tree',x:160,y:650},{type:'tree',x:1000,y:650},{type:'boat',x:95,y:470}];
+  updateHud();
+}
+reset();
+function worldTransform(){ctx.save();ctx.translate((W-1200*scale)/2,(H-760*scale)/2);ctx.scale(scale,scale)}
+function worldRestore(){ctx.restore()}
+function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function draw(){
+  frame++; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  worldTransform();
+  // river/background
+  ctx.fillStyle='#77a8a1';ctx.fillRect(0,0,1200,760);
+  ctx.fillStyle='#d9cba8';ctx.fillRect(85,85,1030,600);
+  // Planty ring
+  ctx.fillStyle='#5d7a50';ctx.beginPath();ctx.roundRect(125,115,950,540,180);ctx.fill();
+  ctx.fillStyle='#d7c89e';ctx.beginPath();ctx.roundRect(178,160,844,450,120);ctx.fill();
+  // roads
+  ctx.strokeStyle='#b9ac8a';ctx.lineWidth=70;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(600,155);ctx.lineTo(600,620);ctx.moveTo(190,390);ctx.lineTo(1010,390);ctx.stroke();
+  ctx.strokeStyle='#e0d4ae';ctx.lineWidth=62;ctx.stroke();
+  ctx.strokeStyle='rgba(95,81,58,.16)';ctx.lineWidth=2;for(let i=0;i<30;i++){let y=170+i*16;ctx.beginPath();ctx.moveTo(590+(i%3),y);ctx.lineTo(610+(i%4),y+7);ctx.stroke()}
+  // river Wisl a
+  ctx.fillStyle='#63a5b2';ctx.fillRect(-10,420,120,240);ctx.fillRect(1080,420,130,240);
+  ctx.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<5;i++){ctx.fillRect(10,460+i*38,75,3)}
+  // landmarks
+  drawWawel(); drawClothHall(); drawChurch(); drawBarbican(); drawStalls(); drawDecor(); drawParcels(); drawCoins(); drawCars(); drawPlayer();
+  worldRestore();
+}
+function drawWawel(){ctx.fillStyle='#9d8e73';ctx.fillRect(510,500,180,88);ctx.fillStyle='#b9aa88';ctx.fillRect(500,488,200,18);ctx.fillStyle='#7f6f59';for(let x=520;x<680;x+=32){ctx.fillRect(x,512,22,76)}ctx.fillStyle='#9b3e35';ctx.beginPath();ctx.moveTo(530,488);ctx.lineTo(530,458);ctx.lineTo(565,458);ctx.lineTo(565,488);ctx.fill();ctx.beginPath();ctx.moveTo(635,488);ctx.lineTo(635,455);ctx.lineTo(672,455);ctx.lineTo(672,488);ctx.fill();}
+function drawClothHall(){ctx.fillStyle='#9a4f3d';ctx.fillRect(690,355,160,70);ctx.fillStyle='#d2c59f';ctx.fillRect(680,342,180,20);ctx.fillStyle='#6f3b33';for(let x=702;x<840;x+=28){ctx.fillRect(x,365,14,44)}ctx.fillStyle='#b94a3d';ctx.beginPath();ctx.moveTo(680,342);ctx.lineTo(770,315);ctx.lineTo(860,342);ctx.fill()}
+function drawChurch(){ctx.fillStyle='#8f8068';ctx.fillRect(330,230,150,80);ctx.fillStyle='#d0c5a6';ctx.fillRect(320,220,170,18);ctx.fillStyle='#765e50';ctx.beginPath();ctx.moveTo(320,220);ctx.lineTo(405,180);ctx.lineTo(490,220);ctx.fill();ctx.fillStyle='#745a47';ctx.fillRect(390,190,28,115);ctx.fillStyle='#efcf69';ctx.beginPath();ctx.arc(404,232,7,0,7);ctx.fill()}
+function drawBarbican(){ctx.fillStyle='#a88f70';ctx.beginPath();ctx.arc(330,390,58,0,7);ctx.fill();ctx.fillStyle='#786c58';ctx.beginPath();ctx.arc(330,390,42,0,7);ctx.fill();ctx.fillStyle='#a88f70';ctx.beginPath();ctx.arc(330,390,21,0,7);ctx.fill();ctx.fillStyle='#d0c19c';for(let i=0;i<12;i++){let a=i*Math.PI*2/12;ctx.fillRect(330+Math.cos(a)*48-5,390+Math.sin(a)*48-5,10,10)}}
+function drawStalls(){decor.filter(d=>d.type==='stall').forEach(s=>{ctx.fillStyle='#b83c36';ctx.fillRect(s.x,s.y,72,38);ctx.fillStyle='#efe1b7';ctx.beginPath();ctx.moveTo(s.x-8,s.y);ctx.lineTo(s.x+36,s.y-20);ctx.lineTo(s.x+80,s.y);ctx.fill();ctx.fillStyle='#6f4938';ctx.fillRect(s.x+10,s.y+38,8,25);ctx.fillRect(s.x+54,s.y+38,8,25)});}
+function drawDecor(){decor.forEach(d=>{if(d.type==='tree'){ctx.fillStyle='#3f6a43';ctx.beginPath();ctx.arc(d.x,d.y,25,0,7);ctx.fill();ctx.fillStyle='#315638';ctx.beginPath();ctx.arc(d.x-10,d.y-5,13,0,7);ctx.fill()}if(d.type==='boat'){ctx.fillStyle='#8a4d3f';ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x+55,d.y-8);ctx.lineTo(d.x+42,d.y+18);ctx.lineTo(d.x+8,d.y+20);ctx.fill()}})}
+function drawParcels(){parcels.forEach((p,i)=>{if(p.got)return;let pulse=2*Math.sin(frame*.08+i);ctx.fillStyle='rgba(33,43,61,.2)';ctx.beginPath();ctx.ellipse(p.x,p.y+17,18,6,0,0,7);ctx.fill();ctx.fillStyle='#d7a64a';ctx.fillRect(p.x-15,p.y-16-pulse,30,32);ctx.fillStyle='#f1cf77';ctx.fillRect(p.x-15,p.y-16-pulse,10,32);ctx.strokeStyle='#6d4b32';ctx.lineWidth=2;ctx.strokeRect(p.x-15,p.y-16-pulse,30,32);ctx.fillStyle='#fff5c9';ctx.fillRect(p.x-7,p.y-3-pulse,14,8)})}
+function drawCoins(){coins.forEach(c=>{if(c.got)return;let y=c.y+4*Math.sin(frame*.08+c.x);ctx.fillStyle='#e4ad3d';ctx.beginPath();ctx.arc(c.x,y,10,0,7);ctx.fill();ctx.strokeStyle='#fff2a0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(c.x,y,6,0,7);ctx.stroke();ctx.fillStyle='#9b7028';ctx.font='bold 11px sans-serif';ctx.fillText('z',c.x-3,y+4)})}
+function drawCars(){cars.forEach(c=>{ctx.fillStyle='rgba(20,25,35,.25)';ctx.fillRect(c.x+3,c.y+10,46,20);ctx.fillStyle=c.c;ctx.fillRect(c.x,c.y-10,46,24);ctx.fillStyle='#d7e2dc';ctx.fillRect(c.x+8,c.y-7,16,10);ctx.fillStyle='#1d2534';ctx.beginPath();ctx.arc(c.x+9,c.y+14,6,0,7);ctx.arc(c.x+38,c.y+14,6,0,7);ctx.fill()})}
+function drawPlayer(){let p=player;ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='rgba(20,25,35,.25)';ctx.beginPath();ctx.ellipse(0,18,16,6,0,0,7);ctx.fill();ctx.rotate(p.dir*.12);ctx.fillStyle='#315c48';ctx.beginPath();ctx.moveTo(-13,14);ctx.lineTo(-9,-13);ctx.lineTo(9,-13);ctx.lineTo(13,14);ctx.fill();ctx.fillStyle='#e8b38b';ctx.beginPath();ctx.arc(0,-20,9,0,7);ctx.fill();ctx.fillStyle='#172038';ctx.beginPath();ctx.arc(0,-23,10,Math.PI,7);ctx.fill();ctx.fillStyle='#f1b84b';ctx.fillRect(-12,-12,24,5);ctx.restore()}
+function update(dt){if(!started||ended)return;elapsed+=dt; let dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);let len=Math.hypot(dx,dy)||1;player.x+=dx/len*player.speed*dt;player.y+=dy/len*player.speed*dt;player.dir+=dx*.08;player.x=Math.max(100,Math.min(1100,player.x));player.y=Math.max(100,Math.min(680,player.y));
+  cars.forEach(c=>{c.x+=c.v*dt;if(c.x>1250)c.x=-100;if(c.x<-120)c.x=1250;if(Math.hypot(player.x-c.x-23,player.y-c.y)<30){player.x=600;player.y=620;elapsed+=3}});
+  coins.forEach(c=>{if(!c.got&&Math.hypot(player.x-c.x,player.y-c.y)<28){c.got=true;c.v=1;coinsCollected++;updateHud()}});
+  parcels.forEach(p=>{if(!p.got&&Math.hypot(player.x-p.x,player.y-p.y)<34){p.got=true;deliveries++;updateHud();if(deliveries>=5)finish(true)}});
+  if(elapsed>=timeLimit)finish(false);
+}
+let deliveries=0,coinsCollected=0;
+function updateHud(){document.getElementById('deliveries').textContent=deliveries+'/5';document.getElementById('coins').textContent=coinsCollected;let left=Math.max(0,Math.ceil(timeLimit-elapsed));document.getElementById('time').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');document.getElementById('missionText').textContent=deliveries<5?'Deliver parcels across Kraków':'Return to the Main Square'}
+function finish(win){ended=true;let overlay=document.getElementById('overlay'),card=document.getElementById('card');overlay.style.display='grid';document.getElementById('subtitle').textContent=win?'Brawo! The royal mail is complete in '+formatTime(elapsed)+'. You collected '+coinsCollected+' coins.':'The clock struck 12! Kraków’s parcels will wait for another day.';document.querySelector('#card h1').textContent=win?'DOSTAWA GOTOWA':'CHWILA ZAPASOWA';document.getElementById('start').textContent='RUN AGAIN'}
+function formatTime(v){let s=Math.floor(v);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);updateHud();draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+function start(){deliveries=0;coinsCollected=0;reset();started=true;ended=false;document.getElementById('overlay').style.display='none';document.querySelector('#card h1').textContent='CRACOW RUN';document.getElementById('start').textContent='START THE RUN'}
+document.getElementById('start').onclick=start;
+addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventEventDefault?.();keys[e.key.toLowerCase()]=true});
+addEventListener('keyup',e=>{keys[e.key]=false;keys[e.key.toLowerCase()]=false});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});b.addEventListener('pointerup',()=>keys[k]=false);b.addEventListener('pointerleave',()=>keys[k]=false)});
+let action=document.getElementById('action');action.addEventListener('pointerdown',()=>{if(!started||ended)return;parcels.forEach(p=>{if(!p.got&&Math.hypot(player.x-p.x,player.y-p.y)<55)p.got=true,deliveries++,updateHud();if(deliveries>=5)finish(true)});});
+</script>
+</body>
+</html>
